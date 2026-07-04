@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab Safety — Phân Loại Hóa Chất</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+/* ══════════════════════════════════════════
+   RESET & TOKENS
+══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #060d14;
+  --bg2:       #0b1622;
+  --surface:   #101e2b;
+  --surface2:  #162435;
+  --border:    #1e3248;
+  --border2:   #264060;
+  --text:      #d4e8f8;
+  --text-dim:  #4a7090;
+  --text-mid:  #7aaac8;
+  --accent:    #00d4ff;
+  --accent2:   #00ff99;
+  --glow-a:    rgba(0,212,255,.18);
+  --glow-b:    rgba(0,255,153,.12);
+  --font:      'Space Grotesk', system-ui, sans-serif;
+  --mono:      'JetBrains Mono', monospace;
+}
+
+html { background: var(--bg); color: var(--text); font-family: var(--font); }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* ══════════════════════════════════════════
+   SCANLINE OVERLAY
+══════════════════════════════════════════ */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.06) 2px, rgba(0,0,0,.06) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ══════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════ */
+header {
+  padding: 20px 28px 18px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--bg2) 0%, rgba(0,18,36,.95) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+}
+header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 100% at 50% -30%, rgba(0,212,255,.07), transparent);
+  pointer-events: none;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logo-icon {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, rgba(0,212,255,.15), rgba(0,255,153,.1));
+  border: 1px solid rgba(0,212,255,.3);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+@keyframes pulse-glow {
+  0%,100% { box-shadow: 0 0 0 0 rgba(0,212,255,.3); }
+  50%      { box-shadow: 0 0 0 8px rgba(0,212,255,0); }
+}
+.logo-text h1 {
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: .06em;
+  text-shadow: 0 0 20px rgba(0,212,255,.5);
+}
+.logo-text p {
+  font-size: .72rem;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+/* ── HUD ── */
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 6px 18px;
+}
+.hud-block {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: .9rem;
+}
+.hud-block.score  { color: var(--accent2); }
+.hud-block.remain { color: var(--accent); }
+.hud-sep { width: 1px; height: 22px; background: var(--border2); margin: 0 4px; }
+.hud-label { font-size: .62rem; color: var(--text-dim); letter-spacing: .1em; text-transform: uppercase; font-weight: 500; font-family: var(--mono); }
+
+/* ══════════════════════════════════════════
+   STREAK BAR
+══════════════════════════════════════════ */
+.streak-bar {
+  height: 3px;
+  background: var(--surface);
+  position: relative;
+  overflow: hidden;
+}
+.streak-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  width: 0%;
+  transition: width .4s ease;
+  box-shadow: 0 0 12px var(--accent);
+}
+
+/* ══════════════════════════════════════════
+   MAIN LAYOUT
+══════════════════════════════════════════ */
+.game-wrap {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 0;
+  max-height: calc(100vh - 92px);
+  overflow: hidden;
+}
+@media (max-width: 900px) {
+  .game-wrap { grid-template-columns: 1fr; max-height: none; overflow: visible; }
+  body { overflow-x: hidden; }
+}
+
+/* ── CHEM CARD COLUMN ── */
+.card-col {
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 16px 22px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-eyebrow {
+  font-family: var(--mono);
+  font-size: .62rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.card-num {
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(0,212,255,.08);
+  border: 1px solid rgba(0,212,255,.2);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.chem-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+  position: relative;
+}
+
+/* Animated grid bg */
+.chem-stage::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at center, black 20%, transparent 80%);
+}
+
+.chem-orb {
+  width: 110px; height: 110px;
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+  flex-shrink: 0;
+}
+.chem-orb-inner {
+  width: 110px; height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--orb-hi, rgba(0,212,255,.25)), var(--orb-lo, rgba(0,100,180,.08)));
+  border: 2px solid var(--orb-border, rgba(0,212,255,.35));
+  box-shadow: 0 0 0 8px var(--orb-ring, rgba(0,212,255,.06)), 0 0 40px var(--orb-glow, rgba(0,212,255,.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--orb-color, var(--accent));
+  animation: orb-float 4s ease-in-out infinite;
+}
+@keyframes orb-float {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+.chem-name {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  margin-bottom: 14px;
+  line-height: 1.25;
+  letter-spacing: -.01em;
+}
+
+.chem-desc {
+  font-size: .82rem;
+  color: var(--text-mid);
+  text-align: center;
+  line-height: 1.65;
+  background: rgba(0,0,0,.25);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  max-width: 300px;
+  position: relative;
+}
+.chem-desc::before {
+  content: '"';
+  position: absolute;
+  top: 4px; left: 10px;
+  font-size: 1.8rem;
+  color: var(--accent);
+  opacity: .3;
+  font-family: serif;
+  line-height: 1;
+}
+
+/* Combo indicator */
+.combo-pill {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: .72rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  border-radius: 100px;
+  padding: 4px 12px;
+  margin-top: 16px;
+  animation: combo-pop .3s cubic-bezier(.34,1.56,.64,1);
+}
+.combo-pill.show { display: flex; }
+@keyframes combo-pop {
+  0%   { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* ── CATEGORY COLUMN ── */
+.cat-col {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow-y: auto;
+}
+.cat-col::-webkit-scrollbar { width: 4px; }
+.cat-col::-webkit-scrollbar-track { background: transparent; }
+.cat-col::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.cat-header {
+  padding: 16px 22px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: .62rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  padding: 16px;
+}
+
+.cat-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--surface);
+  cursor: pointer;
+  transition: all .18s ease;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--text);
+}
+.cat-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: var(--btn-glow, transparent);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.cat-btn:hover { transform: translateY(-2px); }
+.cat-btn:hover::before { opacity: 1; }
+.cat-btn:hover .cat-btn-icon { transform: scale(1.15); }
+.cat-btn:active { transform: translateY(0) scale(.97); }
+
+.cat-btn.correct-flash {
+  animation: flash-correct .5s ease;
+}
+.cat-btn.wrong-flash {
+  animation: flash-wrong .5s ease;
+}
+@keyframes flash-correct {
+  0%,100% { background: var(--surface); }
+  40%     { background: rgba(0,255,153,.2); border-color: var(--accent2); box-shadow: 0 0 24px rgba(0,255,153,.3); }
+}
+@keyframes flash-wrong {
+  0%,100% { background: var(--surface); }
+  40%     { background: rgba(239,68,68,.2); border-color: #ef4444; box-shadow: 0 0 24px rgba(239,68,68,.3); }
+}
+
+.cat-btn-icon {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  background: var(--icon-bg, rgba(0,0,0,.3));
+  border: 1px solid var(--icon-border, var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--icon-color, var(--text-dim));
+  transition: transform .2s;
+}
+.cat-btn-label {
+  flex: 1;
+}
+.cat-btn-num {
+  font-family: var(--mono);
+  font-size: .6rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.cat-btn-name {
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+#toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  z-index: 1000;
+  min-width: 320px;
+  max-width: 420px;
+  transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .3s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+#toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+.toast-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--t-border, var(--border));
+  background: var(--t-bg, var(--surface));
+  box-shadow: 0 8px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter: blur(12px);
+}
+.toast-icon-wrap {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--t-icon-bg, rgba(255,255,255,.05));
+  color: var(--t-color, var(--text));
+}
+.toast-body h4 {
+  font-weight: 700;
+  font-size: .9rem;
+  color: var(--t-color, var(--text));
+  margin-bottom: 2px;
+}
+.toast-body p {
+  font-size: .78rem;
+  color: var(--text-mid);
+  line-height: 1.4;
+}
+
+/* ══════════════════════════════════════════
+   END SCREEN
+══════════════════════════════════════════ */
+.end-screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 40px 24px;
+  text-align: center;
+  gap: 16px;
+}
+.end-screen.show { display: flex; }
+.end-trophy {
+  width: 90px; height: 90px;
+  background: linear-gradient(135deg, rgba(245,158,11,.2), rgba(252,211,77,.1));
+  border: 2px solid rgba(245,158,11,.4);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f59e0b;
+  animation: orb-float 3s ease-in-out infinite;
+  box-shadow: 0 0 40px rgba(245,158,11,.2);
+}
+.end-score-badge {
+  font-family: var(--mono);
+  font-size: 3.5rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+.end-score-label {
+  font-size: .75rem;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-top: -6px;
+}
+.end-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.end-sub {
+  font-size: .88rem;
+  color: var(--text-mid);
+  max-width: 360px;
+  line-height: 1.6;
+}
+.restart-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 28px;
+  background: linear-gradient(135deg, rgba(0,212,255,.15), rgba(0,255,153,.1));
+  border: 1px solid rgba(0,212,255,.3);
+  border-radius: 100px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s;
+  letter-spacing: .06em;
+  margin-top: 8px;
+}
+.restart-btn:hover {
+  background: linear-gradient(135deg, rgba(0,212,255,.25), rgba(0,255,153,.15));
+  box-shadow: 0 0 20px rgba(0,212,255,.2);
+  transform: translateY(-2px);
+}
+
+/* ══════════════════════════════════════════
+   GRADE BADGE
+══════════════════════════════════════════ */
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 100px;
+  font-family: var(--mono);
+  font-size: .78rem;
+  font-weight: 700;
+  border: 1px solid;
+}
+
+/* ══════════════════════════════════════════
+   PROGRESS DOTS
+══════════════════════════════════════════ */
+.progress-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  max-width: 340px;
+  margin-top: 4px;
+}
+.pdot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--border2);
+  transition: background .3s, box-shadow .3s;
+}
+.pdot.done   { background: var(--accent2); box-shadow: 0 0 6px rgba(0,255,153,.5); }
+.pdot.wrong  { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,.4); }
+
+/* ══════════════════════════════════════════
+   CATEGORY-SPECIFIC THEMING
+══════════════════════════════════════════ */
+.cat-1  { --icon-color:#ef4444; --icon-bg:rgba(239,68,68,.1);   --icon-border:rgba(239,68,68,.25);   --btn-glow:rgba(239,68,68,.06);   border-color:rgba(239,68,68,.2); }
+.cat-2  { --icon-color:#f97316; --icon-bg:rgba(249,115,22,.1);  --icon-border:rgba(249,115,22,.25);  --btn-glow:rgba(249,115,22,.06);  border-color:rgba(249,115,22,.2); }
+.cat-3  { --icon-color:#eab308; --icon-bg:rgba(234,179,8,.1);   --icon-border:rgba(234,179,8,.25);   --btn-glow:rgba(234,179,8,.06);   border-color:rgba(234,179,8,.2); }
+.cat-4  { --icon-color:#f59e0b; --icon-bg:rgba(245,158,11,.1);  --icon-border:rgba(245,158,11,.25);  --btn-glow:rgba(245,158,11,.06);  border-color:rgba(245,158,11,.2); }
+.cat-5  { --icon-color:#a855f7; --icon-bg:rgba(168,85,247,.1);  --icon-border:rgba(168,85,247,.25);  --btn-glow:rgba(168,85,247,.06);  border-color:rgba(168,85,247,.2); }
+.cat-6  { --icon-color:#8b5cf6; --icon-bg:rgba(139,92,246,.1);  --icon-border:rgba(139,92,246,.25);  --btn-glow:rgba(139,92,246,.06);  border-color:rgba(139,92,246,.2); }
+.cat-7  { --icon-color:#ec4899; --icon-bg:rgba(236,72,153,.1);  --icon-border:rgba(236,72,153,.25);  --btn-glow:rgba(236,72,153,.06);  border-color:rgba(236,72,153,.2); }
+.cat-8  { --icon-color:#f43f5e; --icon-bg:rgba(244,63,94,.1);   --icon-border:rgba(244,63,94,.25);   --btn-glow:rgba(244,63,94,.06);   border-color:rgba(244,63,94,.2); }
+.cat-9  { --icon-color:#6366f1; --icon-bg:rgba(99,102,241,.1);  --icon-border:rgba(99,102,241,.25);  --btn-glow:rgba(99,102,241,.06);  border-color:rgba(99,102,241,.2); }
+.cat-10 { --icon-color:#10b981; --icon-bg:rgba(16,185,129,.1);  --icon-border:rgba(16,185,129,.25);  --btn-glow:rgba(16,185,129,.06);  border-color:rgba(16,185,129,.2); }
+.cat-11 { --icon-color:#14b8a6; --icon-bg:rgba(20,184,166,.1);  --icon-border:rgba(20,184,166,.25);  --btn-glow:rgba(20,184,166,.06);  border-color:rgba(20,184,166,.2); }
+.cat-12 { --icon-color:#84cc16; --icon-bg:rgba(132,204,22,.1);  --icon-border:rgba(132,204,22,.25);  --btn-glow:rgba(132,204,22,.06);  border-color:rgba(132,204,22,.2); }
+.cat-13 { --icon-color:#22c55e; --icon-bg:rgba(34,197,94,.1);   --icon-border:rgba(34,197,94,.25);   --btn-glow:rgba(34,197,94,.06);   border-color:rgba(34,197,94,.2); }
+
+/* orb colors per category */
+.orb-1  { --orb-hi:rgba(239,68,68,.3);   --orb-lo:rgba(180,20,20,.06);  --orb-border:rgba(239,68,68,.4);  --orb-ring:rgba(239,68,68,.08);  --orb-glow:rgba(239,68,68,.2);  --orb-color:#ef4444; }
+.orb-2  { --orb-hi:rgba(249,115,22,.3);  --orb-lo:rgba(180,60,10,.06);  --orb-border:rgba(249,115,22,.4); --orb-ring:rgba(249,115,22,.08); --orb-glow:rgba(249,115,22,.2); --orb-color:#f97316; }
+.orb-3  { --orb-hi:rgba(234,179,8,.3);   --orb-lo:rgba(160,120,0,.06);  --orb-border:rgba(234,179,8,.4);  --orb-ring:rgba(234,179,8,.08);  --orb-glow:rgba(234,179,8,.2);  --orb-color:#eab308; }
+.orb-4  { --orb-hi:rgba(245,158,11,.3);  --orb-lo:rgba(180,100,0,.06);  --orb-border:rgba(245,158,11,.4); --orb-ring:rgba(245,158,11,.08); --orb-glow:rgba(245,158,11,.2); --orb-color:#f59e0b; }
+.orb-5  { --orb-hi:rgba(168,85,247,.3);  --orb-lo:rgba(80,0,180,.06);   --orb-border:rgba(168,85,247,.4); --orb-ring:rgba(168,85,247,.08); --orb-glow:rgba(168,85,247,.2); --orb-color:#a855f7; }
+.orb-6  { --orb-hi:rgba(139,92,246,.3);  --orb-lo:rgba(70,0,160,.06);   --orb-border:rgba(139,92,246,.4); --orb-ring:rgba(139,92,246,.08); --orb-glow:rgba(139,92,246,.2); --orb-color:#8b5cf6; }
+.orb-7  { --orb-hi:rgba(236,72,153,.3);  --orb-lo:rgba(160,0,100,.06);  --orb-border:rgba(236,72,153,.4); --orb-ring:rgba(236,72,153,.08); --orb-glow:rgba(236,72,153,.2); --orb-color:#ec4899; }
+.orb-8  { --orb-hi:rgba(244,63,94,.3);   --orb-lo:rgba(170,0,50,.06);   --orb-border:rgba(244,63,94,.4);  --orb-ring:rgba(244,63,94,.08);  --orb-glow:rgba(244,63,94,.2);  --orb-color:#f43f5e; }
+.orb-9  { --orb-hi:rgba(99,102,241,.3);  --orb-lo:rgba(40,20,200,.06);  --orb-border:rgba(99,102,241,.4); --orb-ring:rgba(99,102,241,.08); --orb-glow:rgba(99,102,241,.2); --orb-color:#6366f1; }
+.orb-10 { --orb-hi:rgba(16,185,129,.3);  --orb-lo:rgba(0,120,70,.06);   --orb-border:rgba(16,185,129,.4); --orb-ring:rgba(16,185,129,.08); --orb-glow:rgba(16,185,129,.2); --orb-color:#10b981; }
+.orb-11 { --orb-hi:rgba(20,184,166,.3);  --orb-lo:rgba(0,100,90,.06);   --orb-border:rgba(20,184,166,.4); --orb-ring:rgba(20,184,166,.08); --orb-glow:rgba(20,184,166,.2); --orb-color:#14b8a6; }
+.orb-12 { --orb-hi:rgba(132,204,22,.3);  --orb-lo:rgba(60,120,0,.06);   --orb-border:rgba(132,204,22,.4); --orb-ring:rgba(132,204,22,.08); --orb-glow:rgba(132,204,22,.2); --orb-color:#84cc16; }
+.orb-13 { --orb-hi:rgba(34,197,94,.3);   --orb-lo:rgba(0,120,40,.06);   --orb-border:rgba(34,197,94,.4);  --orb-ring:rgba(34,197,94,.08);  --orb-glow:rgba(34,197,94,.2);  --orb-color:#22c55e; }
+
+/* ══════════════════════════════════════════
+   CARD ENTER ANIMATION
+══════════════════════════════════════════ */
+.chem-stage.entering .chem-orb-inner { animation: orb-enter .4s cubic-bezier(.34,1.56,.64,1); }
+.chem-stage.entering .chem-name      { animation: fade-up .3s ease .1s both; }
+.chem-stage.entering .chem-desc      { animation: fade-up .3s ease .18s both; }
+@keyframes orb-enter {
+  0%   { transform: scale(.6) translateY(10px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes fade-up {
+  0%   { transform: translateY(10px); opacity: 0; }
+  100% { transform: translateY(0);    opacity: 1; }
+}
+
+/* Disabled state while toast is showing */
+.cat-btn.locked { pointer-events: none; opacity: .5; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <i data-lucide="flask-conical" style="width:22px;height:22px"></i>
+    </div>
+    <div class="logo-text">
+      <h1>LAB SAFETY</h1>
+      <p>Phân Loại Hóa Chất Nguy Hiểm</p>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="hud-block score">
+      <i data-lucide="zap" style="width:15px;height:15px"></i>
+      <span>
+        <span class="hud-label" style="display:block">Điểm</span>
+        <span id="scoreEl">0</span>
+      </span>
+    </div>
+    <div class="hud-sep"></div>
+    <div class="hud-block remain">
+      <i data-lucide="layers" style="width:15px;height:15px"></i>
+      <span>
+        <span class="hud-label" style="display:block">Còn lại</span>
+        <span id="remainEl">15</span>
+      </span>
+    </div>
+    <div class="hud-sep"></div>
+    <div class="hud-block" style="color:#f59e0b">
+      <i data-lucide="flame" style="width:15px;height:15px"></i>
+      <span>
+        <span class="hud-label" style="display:block">Combo</span>
+        <span id="comboEl">×0</span>
+      </span>
+    </div>
+  </div>
+</header>
+
+<!-- STREAK BAR -->
+<div class="streak-bar"><div class="streak-fill" id="streakFill"></div></div>
+
+<!-- GAME AREA -->
+<div class="game-wrap" id="gameWrap">
+
+  <!-- LEFT: CHEMICAL CARD -->
+  <div class="card-col">
+    <div class="card-header">
+      <span class="card-eyebrow">Hóa chất cần phân loại</span>
+      <span class="card-num" id="cardNum">#1</span>
+    </div>
+
+    <div class="chem-stage" id="chemStage">
+      <div class="chem-orb">
+        <div class="chem-orb-inner" id="chemOrb">
+          <i data-lucide="droplet" style="width:40px;height:40px" id="chemIcon"></i>
+        </div>
+      </div>
+      <div class="chem-name" id="chemName">Đang tải…</div>
+      <div class="chem-desc" id="chemDesc"></div>
+      <div class="combo-pill" id="comboPill">
+        <i data-lucide="flame" style="width:12px;height:12px"></i>
+        <span id="comboText">2x COMBO!</span>
+      </div>
+    </div>
+
+    <!-- Progress dots -->
+    <div style="padding:0 22px 20px; display:flex; flex-direction:column; align-items:center; gap:10px;">
+      <div class="progress-dots" id="progressDots"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: CATEGORIES -->
+  <div class="cat-col">
+    <div class="cat-header">Chọn nhóm nguy hiểm đúng</div>
+    <div class="cat-grid" id="catGrid"></div>
+  </div>
+
+</div>
+
+<!-- END SCREEN (inside gameWrap replacement) -->
+<div class="game-wrap end-screen" id="endScreen">
+  <div class="end-trophy">
+    <i data-lucide="trophy" style="width:40px;height:40px"></i>
+  </div>
+  <div class="end-score-badge" id="endScore">0</div>
+  <div class="end-score-label">điểm</div>
+  <div class="end-title">Hoàn Thành Xuất Sắc!</div>
+  <div id="endGrade"></div>
+  <div class="end-sub" id="endSub"></div>
+  <button class="restart-btn" onclick="restartGame()">
+    <i data-lucide="rotate-ccw" style="width:16px;height:16px"></i>
+    CHƠI LẠI
+  </button>
+</div>
+
+<!-- TOAST -->
+<div id="toast">
+  <div class="toast-inner" id="toastInner">
+    <div class="toast-icon-wrap" id="toastIconWrap">
+      <i data-lucide="check-circle" id="toastIcon" style="width:18px;height:18px"></i>
+    </div>
+    <div class="toast-body">
+      <h4 id="toastTitle"></h4>
+      <p id="toastText"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const categoryMeta = {
+  1:  { name:"Dễ nổ",                 icon:"bomb",        },
+  2:  { name:"Oxi hóa mạnh",          icon:"flame",       },
+  3:  { name:"Ăn mòn mạnh",           icon:"biohazard",   },
+  4:  { name:"Dễ cháy",               icon:"zap",         },
+  5:  { name:"Độc cấp tính",          icon:"skull",       },
+  6:  { name:"Độc mãn tính",          icon:"hourglass",   },
+  7:  { name:"Gây kích ứng",          icon:"eye-off",     },
+  8:  { name:"Gây ung thư",           icon:"dna",         },
+  9:  { name:"Gây biến đổi gen",      icon:"git-branch",  },
+  10: { name:"Độc với sinh sản",      icon:"heart-crack", },
+  11: { name:"Tích luỹ sinh học",     icon:"fish",        },
+  12: { name:"Ô nhiễm khó phân huỷ", icon:"trash-2",     },
+  13: { name:"Độc hại môi trường",    icon:"trees",       }
+};
+
+const CHEMICALS_SOURCE = [
+  { name:"Acid perchloric (HClO₄)",  cat:1,  desc:"Nồng độ cao. Kích nổ ngay khi gặp ma sát, va đập hoặc nhiệt độ cao." },
+  { name:"Amoni nitrat (NH₄NO₃)",    cat:1,  desc:"Dễ phân hủy giải phóng lượng khí cực lớn ở áp suất và nhiệt độ cao." },
+  { name:"Kali permanganat (KMnO₄)", cat:2,  desc:"Chất oxi hóa rất mạnh, trộn với dung môi hữu cơ dễ gây tự bốc cháy." },
+  { name:"Acid sulfuric (H₂SO₄)",    cat:3,  desc:"Acid mạnh háo nước, phá hủy protein trên da gây bỏng sâu, ăn mòn kim loại." },
+  { name:"Natri hydroxit (NaOH)",    cat:3,  desc:"Kiềm ăn mòn (xút ăn da), gây tổn thương nghiêm trọng các mô sống." },
+  { name:"Ethanol (Cồn 96°)",        cat:4,  desc:"Chất lỏng dễ bay hơi, bắt cháy nhanh dưới tác động của tia lửa điện." },
+  { name:"Kali cyanua (KCN)",        cat:5,  desc:"Chỉ vài miligam hấp thụ qua đường tiêu hóa gây tử vong trong vài phút." },
+  { name:"Chì (Pb) / Thủy ngân (Hg)",cat:6, desc:"Kim loại nặng tích tụ lâu ngày ở xương, hệ thần kinh, gây suy giảm trí tuệ." },
+  { name:"Khí Ammonia (NH₃)",        cat:7,  desc:"Mùi khai nồng, hít phải gây chảy nước mắt, đỏ rát da và ho sặc sụa." },
+  { name:"Benzene (C₆H₆)",          cat:8,  desc:"Dung môi hữu cơ, kích hoạt tế bào ung thư và tăng nguy cơ bệnh máu." },
+  { name:"Ethidium bromide (EtBr)",  cat:9,  desc:"Chất nhuộm ADN, chèn vào chuỗi xoắn kép gây sai lệch sao chép tế bào." },
+  { name:"Toluene / Phthalates",     cat:10, desc:"Gây nguy cơ sảy thai hoặc dị tật bẩm sinh nghiêm trọng cho thai nhi." },
+  { name:"Methyl thủy ngân",         cat:11, desc:"Tích tụ trong cá biển, độc tính tăng theo chuỗi thức ăn sinh vật." },
+  { name:"Thuốc trừ sâu DDT",        cat:12, desc:"Không bị vi khuẩn phân hủy, tồn tại ngoài tự nhiên hàng thế kỷ." },
+  { name:"Đồng sulfate (CuSO₄)",     cat:13, desc:"Muối kim loại diệt rêu, đổ xuống sông hồ làm cá và thủy sinh chết hàng loạt." }
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let chemicals = [], score = 0, streak = 0, maxStreak = 0;
+let currentChem = null, locked = false;
+let dotStatus = []; // 'pending','done','wrong'
+const TOTAL = CHEMICALS_SOURCE.length;
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function initGame() {
+  chemicals = CHEMICALS_SOURCE.map(c => ({...c}));
+  score = 0; streak = 0; maxStreak = 0; locked = false;
+  dotStatus = Array(TOTAL).fill('pending');
+  document.getElementById('scoreEl').textContent = '0';
+  document.getElementById('remainEl').textContent = TOTAL;
+  document.getElementById('comboEl').textContent = '×0';
+  document.getElementById('streakFill').style.width = '0%';
+  document.getElementById('gameWrap').style.display = '';
+  document.getElementById('endScreen').classList.remove('show');
+  buildCategories();
+  buildDots();
+  nextChemical();
+}
+
+function buildCategories() {
+  const grid = document.getElementById('catGrid');
+  grid.innerHTML = '';
+  Object.keys(categoryMeta).forEach(k => {
+    const m = categoryMeta[k];
+    const btn = document.createElement('button');
+    btn.className = `cat-btn cat-${k}`;
+    btn.id = `catBtn${k}`;
+    btn.innerHTML = `
+      <div class="cat-btn-icon">
+        <i data-lucide="${m.icon}" style="width:18px;height:18px"></i>
+      </div>
+      <div class="cat-btn-label">
+        <div class="cat-btn-num">NHÓM ${k}</div>
+        <div class="cat-btn-name">${m.name}</div>
+      </div>`;
+    btn.onclick = () => checkAnswer(parseInt(k), btn);
+    grid.appendChild(btn);
+  });
+  lucide.createIcons();
+}
+
+function buildDots() {
+  const wrap = document.getElementById('progressDots');
+  wrap.innerHTML = '';
+  for (let i=0; i<TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'pdot';
+    d.id = `dot${i}`;
+    wrap.appendChild(d);
+  }
+}
+
+// ═══════════════════════════════════════════
+// GAME FLOW
+// ═══════════════════════════════════════════
+let answered = 0;
+
+function nextChemical() {
+  if (chemicals.length === 0) { showEndScreen(); return; }
+
+  const idx = Math.floor(Math.random() * chemicals.length);
+  currentChem = chemicals[idx];
+
+  const stage = document.getElementById('chemStage');
+  stage.classList.remove('entering');
+  void stage.offsetWidth;
+  stage.classList.add('entering');
+
+  const orb = document.getElementById('chemOrb');
+  orb.className = `chem-orb-inner orb-${currentChem.cat}`;
+
+  const icon = document.getElementById('chemIcon');
+  icon.setAttribute('data-lucide', categoryMeta[currentChem.cat].icon);
+  lucide.createIcons();
+
+  document.getElementById('chemName').textContent = currentChem.name;
+  document.getElementById('chemDesc').textContent = currentChem.desc;
+  document.getElementById('cardNum').textContent = `#${TOTAL - chemicals.length + 1}`;
+  document.getElementById('remainEl').textContent = chemicals.length;
+
+  document.getElementById('comboPill').classList.remove('show');
+}
+
+function checkAnswer(selectedCat, btnEl) {
+  if (locked) return;
+  locked = true;
+
+  const allBtns = document.querySelectorAll('.cat-btn');
+  allBtns.forEach(b => b.classList.add('locked'));
+
+  const correct = selectedCat === currentChem.cat;
+  const dotIdx = TOTAL - chemicals.length;
+
+  if (correct) {
+    score += 10 + streak * 2;
+    streak++;
+    maxStreak = Math.max(maxStreak, streak);
+    dotStatus[dotIdx] = 'done';
+    document.getElementById(`dot${dotIdx}`).className = 'pdot done';
+
+    chemicals.splice(chemicals.indexOf(currentChem), 1);
+
+    btnEl.classList.add('correct-flash');
+    showToast(true, `Chính xác! +${10 + (streak-1)*2} điểm`, `Nhóm: ${categoryMeta[selectedCat].name}`);
+
+    if (streak >= 2) {
+      document.getElementById('comboText').textContent = `${streak}x COMBO!`;
+      document.getElementById('comboPill').classList.add('show');
+    }
+  } else {
+    score = Math.max(0, score - 5);
+    streak = 0;
+    dotStatus[dotIdx] = 'wrong';
+    document.getElementById(`dot${dotIdx}`).className = 'pdot wrong';
+
+    btnEl.classList.add('wrong-flash');
+    const correctBtn = document.getElementById(`catBtn${currentChem.cat}`);
+    if (correctBtn) correctBtn.classList.add('correct-flash');
+    showToast(false, 'Chưa đúng! −5 điểm', `Đáp án: nhóm "${categoryMeta[currentChem.cat].name}"`);
+  }
+
+  document.getElementById('scoreEl').textContent = score;
+  document.getElementById('comboEl').textContent = `×${streak}`;
+  document.getElementById('streakFill').style.width = `${Math.min(streak * 10, 100)}%`;
+
+  setTimeout(() => {
+    allBtns.forEach(b => { b.classList.remove('locked','correct-flash','wrong-flash'); });
+    locked = false;
+    nextChemical();
+  }, 2400);
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+let toastTimer;
+function showToast(ok, title, text) {
+  clearTimeout(toastTimer);
+  const toast = document.getElementById('toast');
+  const inner = document.getElementById('toastInner');
+  const iconWrap = document.getElementById('toastIconWrap');
+  const icon = document.getElementById('toastIcon');
+
+  if (ok) {
+    inner.style.cssText = '--t-bg:rgba(2,30,18,.95);--t-border:rgba(0,255,153,.25);--t-color:#00ff99;--t-icon-bg:rgba(0,255,153,.12)';
+    icon.setAttribute('data-lucide', 'check-circle');
+  } else {
+    inner.style.cssText = '--t-bg:rgba(30,5,5,.95);--t-border:rgba(239,68,68,.25);--t-color:#ef4444;--t-icon-bg:rgba(239,68,68,.12)';
+    icon.setAttribute('data-lucide', 'x-circle');
+  }
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastText').textContent = text;
+  lucide.createIcons();
+
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════
+// END SCREEN
+// ═══════════════════════════════════════════
+function showEndScreen() {
+  document.getElementById('gameWrap').style.display = 'none';
+  const end = document.getElementById('endScreen');
+  end.classList.add('show');
+  document.getElementById('endScore').textContent = score;
+  lucide.createIcons();
+
+  const maxPossible = TOTAL * 10 + TOTAL * 2 * (TOTAL-1) / 2;
+  const pct = score / (TOTAL * 10);
+
+  let grade, gradeStyle, sub;
+  if (pct >= .95) {
+    grade = '🏆 Xuất Sắc — S';
+    gradeStyle = 'background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.4);color:#f59e0b';
+    sub = `Điểm tuyệt đối! Combo dài nhất: ${maxStreak}. Bạn là chuyên gia an toàn phòng thí nghiệm thực thụ.`;
+  } else if (pct >= .80) {
+    grade = '🎖 Giỏi — A';
+    gradeStyle = 'background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.3);color:var(--accent)';
+    sub = `Kết quả rất tốt! Combo dài nhất: ${maxStreak}. Ôn lại một số nhóm độc hại để đạt điểm tuyệt đối.`;
+  } else if (pct >= .60) {
+    grade = '✅ Đạt — B';
+    gradeStyle = 'background:rgba(0,255,153,.08);border-color:rgba(0,255,153,.2);color:var(--accent2)';
+    sub = `Đạt yêu cầu. Combo dài nhất: ${maxStreak}. Tiếp tục luyện tập để thành thạo hơn!`;
+  } else {
+    grade = '📚 Cần ôn luyện — C';
+    gradeStyle = 'background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:#ef4444';
+    sub = `Hãy ôn thêm kiến thức về các nhóm hóa chất nguy hiểm trước khi vào phòng thí nghiệm.`;
+  }
+
+  document.getElementById('endGrade').innerHTML = `<span class="grade-badge" style="${gradeStyle}">${grade}</span>`;
+  document.getElementById('endSub').textContent = sub;
+}
+
+function restartGame() {
+  initGame();
+}
+
+// ═══════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════
+initGame();
+</script>
+</body>
+</html>
